@@ -1,0 +1,14 @@
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+CREATE TABLE users(id uuid PRIMARY KEY,email text UNIQUE NOT NULL,cash_balance numeric(18,4) NOT NULL DEFAULT 100000,settings jsonb NOT NULL DEFAULT '{}');
+INSERT INTO users(id,email) VALUES ('00000000-0000-4000-8000-000000000001','desk@papertrade.local');
+CREATE TABLE instruments(symbol text PRIMARY KEY,name text NOT NULL,tick_size numeric(10,4) NOT NULL);
+CREATE TABLE orders(id uuid PRIMARY KEY,user_id uuid REFERENCES users,symbol text REFERENCES instruments,side text CHECK(side IN ('BUY','SELL')),type text CHECK(type IN ('MARKET','LIMIT','STOP')),qty numeric(18,6) NOT NULL,limit_price numeric(18,4),stop_price numeric(18,4),status text NOT NULL,filled_qty numeric(18,6) DEFAULT 0,created_at timestamptz DEFAULT now(),idempotency_key text UNIQUE,details jsonb NOT NULL);
+CREATE TABLE fills(id uuid PRIMARY KEY,order_id uuid REFERENCES orders,price numeric(18,4),qty numeric(18,6),executed_at timestamptz DEFAULT now());
+CREATE TABLE positions(user_id uuid REFERENCES users,symbol text REFERENCES instruments,qty numeric(18,6) NOT NULL,avg_price numeric(18,4) NOT NULL,PRIMARY KEY(user_id,symbol));
+CREATE TABLE quotes(time timestamptz NOT NULL,symbol text REFERENCES instruments,bid numeric(18,4),ask numeric(18,4),last numeric(18,4));
+SELECT create_hypertable('quotes','time');
+CREATE INDEX ON quotes(symbol,time DESC);
+CREATE TABLE equity_history(time timestamptz NOT NULL,user_id uuid REFERENCES users,equity numeric(18,4) NOT NULL);
+CREATE TABLE outbox(id bigserial PRIMARY KEY,event jsonb NOT NULL);
+CREATE ROLE grafana_reader LOGIN PASSWORD 'local-reader';
+GRANT SELECT ON quotes,fills,outbox,equity_history TO grafana_reader;

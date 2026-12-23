@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: Desk
+    uid: desk
+    type: postgres
+    url: db:5432
+    user: grafana_reader
+    secureJsonData:
+      password: local-reader
+    jsonData:
+      database: papertrade
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: true
